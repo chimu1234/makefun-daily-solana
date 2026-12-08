@@ -1,10 +1,13 @@
 // main.ts — The Daily Solana Research Formula (make.fun bounty)
-// Run: node main.ts
-// Writes the daily research formula (1-600 chars) to output/entry.txt:
+// Writes the daily research formula (1-600 chars) to /output/entry.txt:
 // a repeatable daily Solana research + alerting routine.
+//
+// IMPORTANT: the grading sandbox mounts this repo READ-ONLY at /bot, so
+// this program must NEVER write inside the repo directory. It writes only
+// to MAKEFUN_OUTPUT_DIR (or /output), which the sandbox provides writable.
+// Run: node main.ts
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
 const FORMULA = [
   "Daily Solana research, 07:00 UTC.",
@@ -17,18 +20,21 @@ const FORMULA = [
   "Sunday: digest only. Crash day: re-run every 15 min, halve thresholds.",
 ].join("\n");
 
-const root = dirname(fileURLToPath(import.meta.url));
-const outDir = join(root, "output");
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), FORMULA + "\n", "utf8");
-
-// Also write to /output (or MAKEFUN_OUTPUT_DIR), the path the make.fun
-// scorer reads: /output/entry.txt.
-const extDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-try {
-  mkdirSync(extDir, { recursive: true });
-  writeFileSync(join(extDir, "entry.txt"), FORMULA + "\n", "utf8");
-} catch {
-  // /output may not be writable in a local run; output/entry.txt is the fallback.
+// Self-check: the sealed scorer only accepts 1-600 chars of UTF-8 text.
+if ([...FORMULA].length < 1 || [...FORMULA].length > 600) {
+  throw new Error(
+    `Formula must be 1-600 characters, got ${[...FORMULA].length}`,
+  );
 }
-console.log(`Wrote ${FORMULA.length} characters to output/entry.txt`);
+
+const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+try {
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, "entry.txt"), FORMULA + "\n", "utf8");
+} catch (err) {
+  console.error(
+    `Could not write to ${outDir}: ${err instanceof Error ? err.message : String(err)}`,
+  );
+  process.exit(1);
+}
+console.log(`Wrote ${FORMULA.length} characters to ${join(outDir, "entry.txt")}`);
